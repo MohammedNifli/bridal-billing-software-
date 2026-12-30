@@ -4,10 +4,14 @@
   "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Enable a route only after Cloudflare Access protects the entire sample preview.
-  "workers_dev": false,
+  // The preview Worker has a worker-level Access policy for all traffic.
+  "workers_dev": true,
   "preview_urls": false,
-  "vars": { "HOSTED_SAMPLE_PREVIEW": "true" },
+  "vars": {
+    "HOSTED_SAMPLE_PREVIEW": "true",
+    "ACCESS_ISSUER": "https://tiny-firefly-6c4c.cloudflareaccess.com",
+    "ACCESS_AUDIENCE": "e901b4a2b3800b7a5728fb3dba6ff78cee5838494cc905b57345669b788a43a2"
+  },
   "assets": {
     "binding": "ASSETS",
     "directory": "./apps/web/dist",

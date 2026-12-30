@@ -2,6 +2,7 @@ import { listRentals, listSales, rentalAvailability } from "./billing-rental-rea
 import { accessStaff, sessionStaff, staffAuth } from "./staff-auth.mjs";
 import { saveSampleCheckout } from "./sample-checkout.mjs";
 import { checkoutLookup } from "./checkout-lookups.mjs";
+import { accessIdentity } from "./access-identity.mjs";
 
 const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -15,12 +16,12 @@ export default {
     const url = new URL(request.url);
     const hosted = env.HOSTED_SAMPLE_PREVIEW === "true";
     const local = !hosted && localHosts.has(url.hostname);
-    if (!local && (!hosted || !ctx?.access?.getIdentity)) {
+    if (!local && !hosted) {
       return json({ error: { message: "Not found" } }, 404);
     }
 
     try {
-      const identity = hosted ? await ctx.access.getIdentity() : null;
+      const identity = hosted ? await accessIdentity(request, env, ctx) : null;
       if (hosted && !identity?.email) return json({ error: { message: "Sign in through Cloudflare Access." } }, 403);
       if (!local && url.pathname.startsWith("/__cloudflare/")) return json({ error: { message: "Not found" } }, 404);
       if (request.method === "GET" && url.pathname === "/health") {

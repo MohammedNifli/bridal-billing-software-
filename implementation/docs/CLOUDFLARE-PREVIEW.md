@@ -32,4 +32,4 @@ In a second terminal in `implementation/`, run `node --test tests/cloudflare/pre
 | `DB` | D1 database `boutique-os-test` | `925cf5fb-b4dd-4e59-83bf-3ba6830d7688` |
 | `PRODUCT_PHOTOS` | Private R2 bucket `boutique-os-test-photos` | |
 
-`wrangler.hosted-preview.jsonc` keeps the Worker and preview URLs disabled until Cloudflare Access is in place. Every hosted request, including static assets, goes through the Worker and must carry an authenticated Access identity. The local configuration uses separate emulator resources.
+The account’s all-traffic Cloudflare Access policy protects the primary Worker URL. `wrangler.hosted-preview.jsonc` enables that URL and leaves version preview URLs disabled. Every hosted request, including static assets, goes through the Worker and must carry an authenticated Access identity. The Worker checks the signed Access assertion for this application when the runtime identity is unavailable. The local configuration uses separate emulator resources.

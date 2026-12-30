@@ -80,7 +80,7 @@ test("the migration checks are inaccessible on a hosted hostname", async () => {
   }
   const hosted = { HOSTED_SAMPLE_PREVIEW: "true" };
   const unauthenticated = await worker.fetch(new Request("http://localhost/health"), hosted);
-  assert.equal(unauthenticated.status, 404);
+  assert.equal(unauthenticated.status, 403);
   const access = { access: { getIdentity: async () => ({ email: "tester@example.invalid" }) } };
   const diagnostic = await worker.fetch(new Request("https://preview.example/__cloudflare/sample-catalogue"), hosted, access);
   assert.equal(diagnostic.status, 404);

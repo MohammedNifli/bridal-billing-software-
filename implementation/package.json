@@ -21,5 +21,8 @@
     "start:local": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Start-Boutique.ps1",
     "test:integration": "pnpm --filter @boutique/api exec vitest run src/__tests__/integration.test.ts",
     "db:verify-recovery": "pnpm --filter @boutique/api db:verify-recovery"
+  },
+  "dependencies": {
+    "jose": "6.1.3"
   }
 }
