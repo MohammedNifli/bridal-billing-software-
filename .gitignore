@@ -1,0 +1,8 @@
+.tools/
+tmp/
+__pycache__/
+/.pnpm-store/
+/output/
+/docs/audio-review/
+/implementation-baseline.json
+/scripts/
