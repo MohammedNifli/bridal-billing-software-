@@ -28,3 +28,6 @@ Thumbs.db
 
 # Local launcher database, logs and process metadata
 .runtime/
+/.wrangler/
+/.dev.vars
+/.dev.vars.*

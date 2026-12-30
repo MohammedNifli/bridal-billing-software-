@@ -1,0 +1,54 @@
+const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+const json = (body, status = 200) => Response.json(body, {
+  status,
+  headers: { "Cache-Control": "no-store" },
+});
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    // This entry point is for migration tests. Cloud endpoints require a later auth integration.
+    if (!localHosts.has(url.hostname)) return json({ error: { message: "Not found" } }, 404);
+
+    try {
+      if (request.method === "GET" && url.pathname === "/health") {
+        await env.DB.prepare("SELECT id FROM products LIMIT 1").first();
+        await env.PRODUCT_PHOTOS.head("__migration-check__/health");
+        return json({ status: "ok", mode: "local-migration", db: "connected", photos: "connected" });
+      }
+
+      if (request.method === "GET" && url.pathname === "/__cloudflare/sample-catalogue") {
+        const { results: products } = await env.DB.prepare(
+          `SELECT style_code, name, default_sale_paise, default_rental_paise, default_deposit_paise
+           FROM products WHERE style_code LIKE 'CF-SAMPLE-%' ORDER BY style_code`,
+        ).all();
+        return json({ products });
+      }
+
+      if (request.method === "POST" && url.pathname === "/__cloudflare/photo-roundtrip") {
+        const key = `__migration-check__/${crypto.randomUUID()}`;
+        await env.PRODUCT_PHOTOS.put(key, samplePng, { httpMetadata: { contentType: "image/png" } });
+        try {
+          const photo = await env.PRODUCT_PHOTOS.get(key);
+          if (!photo) throw new Error("Sample photo could not be read back");
+          return new Response(await photo.arrayBuffer(), {
+            headers: { "Content-Type": photo.httpMetadata.contentType, "Cache-Control": "no-store" },
+          });
+        } finally {
+          await env.PRODUCT_PHOTOS.delete(key);
+        }
+      }
+
+      return json({ error: { code: "MIGRATION_INCOMPLETE", message: "The Boutique OS API is not connected in this local Worker yet." } }, 503);
+    } catch (error) {
+      console.error("Cloudflare migration check failed", error);
+      return json({ error: { message: "The local migration check failed. Check the Worker log." } }, 503);
+    }
+  },
+};
+
+// A generated 1 × 1 PNG used to verify that image bytes survive a storage round trip.
+const samplePng = Uint8Array.from(atob(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMo1rYDAAHxAN1JlUoaAAAAAElFTkSuQmCC",
+), character => character.charCodeAt(0));
