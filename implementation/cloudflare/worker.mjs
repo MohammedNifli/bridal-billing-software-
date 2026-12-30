@@ -1,4 +1,5 @@
 import { listRentals, listSales, rentalAvailability } from "./billing-rental-reads.mjs";
+import { sessionStaff, staffAuth } from "./staff-auth.mjs";
 
 const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -40,6 +41,14 @@ export default {
         } finally {
           await env.PRODUCT_PHOTOS.delete(key);
         }
+      }
+
+      if (url.pathname.startsWith("/api/auth/")) return await staffAuth(request, env.DB, url.pathname.slice(10));
+
+      if (/^\/api\/(sales|rentals)(\/|$)/.test(url.pathname)) {
+        const staff = await sessionStaff(request, env.DB);
+        if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
+        if (staff.role !== "owner" && staff.role !== "counter") return json({ error: { message: "This staff role cannot use billing or rentals." } }, 403);
       }
 
       if (request.method === "GET") {

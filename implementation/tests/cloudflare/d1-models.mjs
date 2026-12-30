@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { createHash } from "node:crypto";
 import worker from "../../cloudflare/worker.mjs";
 
 const migrations = new URL("../../database/d1-migrations/", import.meta.url);
@@ -36,6 +37,10 @@ test("applying an existing deposit settles part of a rental without changing its
 
 test("the local Worker reads sample sales, rentals and date conflicts from SQLite", async (context) => {
   const sqlite = createSampleDatabase(context);
+  const token = "a".repeat(64);
+  sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(
+    createHash("sha256").update(token).digest("hex"), "cf-local-owner", "2099-01-01T00:00:00.000Z",
+  );
   const db = {
     prepare(sql) {
       const statement = sqlite.prepare(sql);
@@ -47,7 +52,9 @@ test("the local Worker reads sample sales, rentals and date conflicts from SQLit
       return wrap([]);
     },
   };
-  const fetchLocal = path => worker.fetch(new Request(`http://127.0.0.1${path}`), { DB: db });
+  const fetchLocal = path => worker.fetch(new Request(`http://127.0.0.1${path}`, {
+    headers: { Cookie: `boutique_session=${token}` },
+  }), { DB: db });
   const sale = await fetchLocal("/api/sales");
   assert.equal(sale.status, 200);
   const [record] = (await sale.json()).sales;
@@ -74,5 +81,6 @@ function createSampleDatabase(context) {
     db.exec(readFileSync(new URL(name, migrations), "utf8"));
   }
   db.exec(seed);
+  db.exec(readFileSync(new URL("local-staff.sql", import.meta.url), "utf8"));
   return db;
 }
