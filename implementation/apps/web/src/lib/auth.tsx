@@ -41,9 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    await apiFetch("/api/auth/logout", { method: "POST" });
+    const response = await apiFetch<{ accessLogout?: boolean }>("/api/auth/logout", { method: "POST" });
     queryClient.clear();
     setStaff(null);
+    if (response.accessLogout) window.location.assign("/cdn-cgi/access/logout");
   };
 
   return (

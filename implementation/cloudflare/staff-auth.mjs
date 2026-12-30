@@ -41,6 +41,12 @@ export async function sessionStaff(request, db) {
   `).bind(await digest(token), new Date().toISOString()).first();
 }
 
+export async function accessStaff(db, identity) {
+  if (typeof identity?.email !== "string" || !identity.email) return null;
+  return db.prepare(`SELECT id, email, full_name AS fullName, role FROM staff
+    WHERE lower(email) = ? AND is_active = 1`).bind(identity.email.toLowerCase()).first();
+}
+
 const json = (body, status, cookie) => Response.json(body, {
   status,
   headers: { "Cache-Control": "no-store", ...(cookie ? { "Set-Cookie": cookie } : {}) },

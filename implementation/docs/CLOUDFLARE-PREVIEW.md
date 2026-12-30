@@ -21,7 +21,7 @@ In a second terminal in `implementation/`, run `node --test tests/cloudflare/pre
 ## Before the first hosted preview
 
 1. Authorize Wrangler on the Cloudflare account that owns the test resources. Confirm the Worker is protected by Cloudflare Access for all traffic before enabling a route.
-2. Apply the D1 migrations and sample records to the test database. Create a separate hosted staff account. Keep `tests/cloudflare/local-staff.sql` in local tests.
+2. Apply the D1 migrations and sample records to the test database. Add each approved Cloudflare email to D1 `staff` with the appropriate role and an active status. Hosted staff sign in through Cloudflare Access. Keep `tests/cloudflare/local-staff.sql` in local tests.
 3. Verify the hosted URL requires Cloudflare Access and staff authorization. Test invoice and reservation saves with sample data before sharing the link.
 4. Before hosting real records, port and verify the remaining finance, inventory, rental, reporting, photo upload, and reminder workflows.
 

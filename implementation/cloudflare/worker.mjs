@@ -1,5 +1,5 @@
 import { listRentals, listSales, rentalAvailability } from "./billing-rental-reads.mjs";
-import { sessionStaff, staffAuth } from "./staff-auth.mjs";
+import { accessStaff, sessionStaff, staffAuth } from "./staff-auth.mjs";
 import { saveSampleCheckout } from "./sample-checkout.mjs";
 import { checkoutLookup } from "./checkout-lookups.mjs";
 
@@ -20,7 +20,8 @@ export default {
     }
 
     try {
-      if (!local && !(await ctx.access.getIdentity())?.email) return json({ error: { message: "Sign in through Cloudflare Access." } }, 403);
+      const identity = hosted ? await ctx.access.getIdentity() : null;
+      if (hosted && !identity?.email) return json({ error: { message: "Sign in through Cloudflare Access." } }, 403);
       if (!local && url.pathname.startsWith("/__cloudflare/")) return json({ error: { message: "Not found" } }, 404);
       if (request.method === "GET" && url.pathname === "/health") {
         await env.DB.prepare("SELECT id FROM products LIMIT 1").first();
@@ -50,10 +51,20 @@ export default {
         }
       }
 
-      if (url.pathname.startsWith("/api/auth/")) return await staffAuth(request, env.DB, url.pathname.slice(10));
+      const findStaff = () => hosted ? accessStaff(env.DB, identity) : sessionStaff(request, env.DB);
+      if (url.pathname.startsWith("/api/auth/")) {
+        const action = url.pathname.slice(10);
+        if (local) return await staffAuth(request, env.DB, action);
+        if (action === "logout" && request.method === "POST") return json({ ok: true, accessLogout: true });
+        if (action === "me" && request.method === "GET") {
+          const staff = await findStaff();
+          return staff ? json({ staff }) : json({ error: { message: "Your Cloudflare email has no Boutique OS staff role." } }, 403);
+        }
+        return json({ error: { message: "Use your approved Cloudflare Access email to sign in." } }, 403);
+      }
 
       if (/^\/api\/(sales|rentals|settings|customers|inventory|documents)(\/|$)/.test(url.pathname)) {
-        const staff = await sessionStaff(request, env.DB);
+        const staff = await findStaff();
         if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
         if (staff.role !== "owner" && staff.role !== "counter" && url.pathname !== "/api/settings") {
           return json({ error: { message: "This staff role cannot use billing or rentals." } }, 403);

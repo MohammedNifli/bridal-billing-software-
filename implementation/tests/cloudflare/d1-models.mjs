@@ -72,6 +72,16 @@ test("the local Worker reads sample sales, rentals and date conflicts from SQLit
   const availability = await fetchLocal(`/api/rentals/availability?${params}`);
   assert.equal(availability.status, 200);
   assert.equal((await availability.json()).conflicts[0].booking_number, "RB-CF-SAMPLE-01");
+
+  const fetchHosted = (path, email, method = "GET") => worker.fetch(new Request(`https://preview.example${path}`, { method }),
+    { DB: db, HOSTED_SAMPLE_PREVIEW: "true" }, { access: { getIdentity: async () => ({ email }) } });
+  const hostedOwner = await fetchHosted("/api/auth/me", "OWNER@example.invalid");
+  assert.equal(hostedOwner.status, 200);
+  assert.equal((await hostedOwner.json()).staff.role, "owner");
+  assert.equal((await fetchHosted("/api/sales", "visitor@example.invalid")).status, 401);
+  assert.equal((await fetchHosted("/api/rentals", "tailor@example.invalid")).status, 403);
+  const logout = await fetchHosted("/api/auth/logout", "owner@example.invalid", "POST");
+  assert.deepEqual(await logout.json(), { ok: true, accessLogout: true });
 });
 
 function createSampleDatabase(context) {
