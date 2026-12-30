@@ -78,6 +78,12 @@ test("the migration checks are inaccessible on a hosted hostname", async () => {
     const response = await worker.fetch(new Request(`https://preview.example${path}`), {});
     assert.equal(response.status, 404);
   }
+  const hosted = { HOSTED_SAMPLE_PREVIEW: "true" };
+  const unauthenticated = await worker.fetch(new Request("http://localhost/health"), hosted);
+  assert.equal(unauthenticated.status, 404);
+  const access = { access: { getIdentity: async () => ({ email: "tester@example.invalid" }) } };
+  const diagnostic = await worker.fetch(new Request("https://preview.example/__cloudflare/sample-catalogue"), hosted, access);
+  assert.equal(diagnostic.status, 404);
 });
 
 test("sales and rentals show sample balances in paise, with deposits separate", async () => {

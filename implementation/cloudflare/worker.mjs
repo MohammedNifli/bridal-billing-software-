@@ -13,8 +13,9 @@ const json = (body, status = 200) => Response.json(body, {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const local = localHosts.has(url.hostname);
-    if (!local && (env.HOSTED_SAMPLE_PREVIEW !== "true" || !ctx?.access?.getIdentity)) {
+    const hosted = env.HOSTED_SAMPLE_PREVIEW === "true";
+    const local = !hosted && localHosts.has(url.hostname);
+    if (!local && (!hosted || !ctx?.access?.getIdentity)) {
       return json({ error: { message: "Not found" } }, 404);
     }
 
