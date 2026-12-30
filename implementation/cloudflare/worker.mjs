@@ -1,5 +1,7 @@
 import { listRentals, listSales, rentalAvailability } from "./billing-rental-reads.mjs";
 import { sessionStaff, staffAuth } from "./staff-auth.mjs";
+import { saveSampleCheckout } from "./sample-checkout.mjs";
+import { checkoutLookup } from "./checkout-lookups.mjs";
 
 const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -9,12 +11,16 @@ const json = (body, status = 200) => Response.json(body, {
 });
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    // This entry point is for migration tests. Cloud endpoints require a later auth integration.
-    if (!localHosts.has(url.hostname)) return json({ error: { message: "Not found" } }, 404);
+    const local = localHosts.has(url.hostname);
+    if (!local && (env.HOSTED_SAMPLE_PREVIEW !== "true" || !ctx?.access?.getIdentity)) {
+      return json({ error: { message: "Not found" } }, 404);
+    }
 
     try {
+      if (!local && !(await ctx.access.getIdentity())?.email) return json({ error: { message: "Sign in through Cloudflare Access." } }, 403);
+      if (!local && url.pathname.startsWith("/__cloudflare/")) return json({ error: { message: "Not found" } }, 404);
       if (request.method === "GET" && url.pathname === "/health") {
         await env.DB.prepare("SELECT id FROM products LIMIT 1").first();
         await env.PRODUCT_PHOTOS.head("__migration-check__/health");
@@ -45,10 +51,15 @@ export default {
 
       if (url.pathname.startsWith("/api/auth/")) return await staffAuth(request, env.DB, url.pathname.slice(10));
 
-      if (/^\/api\/(sales|rentals)(\/|$)/.test(url.pathname)) {
+      if (/^\/api\/(sales|rentals|settings|customers|inventory|documents)(\/|$)/.test(url.pathname)) {
         const staff = await sessionStaff(request, env.DB);
         if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
-        if (staff.role !== "owner" && staff.role !== "counter") return json({ error: { message: "This staff role cannot use billing or rentals." } }, 403);
+        if (staff.role !== "owner" && staff.role !== "counter" && url.pathname !== "/api/settings") {
+          return json({ error: { message: "This staff role cannot use billing or rentals." } }, 403);
+        }
+        if (request.method === "POST" && ["/api/sales/confirm", "/api/rentals/reserve"].includes(url.pathname)) {
+          return await saveSampleCheckout(request, env.DB, staff, url.pathname === "/api/sales/confirm");
+        }
       }
 
       if (request.method === "GET") {
@@ -58,6 +69,12 @@ export default {
           const [status, body] = await rentalAvailability(env.DB, url.searchParams);
           return json(body, status);
         }
+        const lookup = await checkoutLookup(env.DB, url);
+        if (lookup) return json(lookup);
+      }
+
+      if (env.ASSETS && !/^\/api(?:\/|$)/.test(url.pathname) && ["GET", "HEAD"].includes(request.method)) {
+        return env.ASSETS.fetch(request);
       }
 
       return json({ error: { code: "MIGRATION_INCOMPLETE", message: "This Boutique OS operation is not connected in the local Worker yet." } }, 503);

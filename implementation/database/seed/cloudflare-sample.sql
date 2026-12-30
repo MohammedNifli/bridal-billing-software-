@@ -13,9 +13,15 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO customers (id, full_name) VALUES ('cf-test-customer', 'Sample Customer')
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO business_settings (id, business_name, sample_mode, max_counter_discount_bps)
+VALUES (1, 'Boutique OS Cloudflare Sample', 1, 500) ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO variants (id, product_id, sku)
 VALUES ('cf-test-variant', 'c149bd48-1b7c-4c61-9847-00fb73b90554', 'CF-SAMPLE-M')
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO retail_stock (variant_id, quantity) VALUES ('cf-test-variant', 3)
+ON CONFLICT (variant_id) DO NOTHING;
 
 INSERT INTO rental_pieces (id, variant_id, piece_code)
 VALUES ('cf-test-piece', 'cf-test-variant', 'CF-SAMPLE-PIECE')

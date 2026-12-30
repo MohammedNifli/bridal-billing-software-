@@ -4,13 +4,15 @@
   "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Enable a route only once staff authentication and the write API pass staging tests.
+  // Enable a route only after Cloudflare Access protects the entire sample preview.
   "workers_dev": false,
   "preview_urls": false,
+  "vars": { "HOSTED_SAMPLE_PREVIEW": "true" },
   "assets": {
+    "binding": "ASSETS",
     "directory": "./apps/web/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api", "/api/*", "/health", "/__cloudflare/*"]
+    "run_worker_first": true
   },
   "d1_databases": [
     {

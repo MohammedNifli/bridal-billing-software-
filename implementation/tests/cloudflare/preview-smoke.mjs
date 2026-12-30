@@ -59,7 +59,7 @@ test("the Worker serves the built frontend and its local D1 and R2 bindings", as
   }]);
 });
 
-test("the R2 test returns the sample PNG and the unfinished billing API fails closed", async () => {
+test("the R2 test returns the sample PNG and unsupported billing actions fail closed", async () => {
   const photo = await request("/__cloudflare/photo-roundtrip", { method: "POST" });
   assert.equal(photo.status, 200);
   assert.equal(photo.headers.get("content-type"), "image/png");
@@ -118,5 +118,36 @@ test("the rental availability API includes the cleaning buffer", async () => {
   const invalid = await owner("/api/rentals/availability?pieceId=cf-test-piece&pickup=2030-02-30T09:00:00Z&return=2030-03-04T09:00:00Z");
   assert.equal(invalid.status, 400);
   const reserve = await owner("/api/rentals/reserve", { method: "POST" });
-  assert.equal(reserve.status, 503);
+  assert.equal(reserve.status, 400);
+});
+
+test("a saved sample invoice deducts stock once and an overlapping booking is rejected", async () => {
+  const owner = await authorizedRequest();
+  const save = (path, data, key = crypto.randomUUID()) => owner(path, {
+    method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(data),
+  });
+  const bill = { customerId: "cf-test-customer", paidNowPaise: 4_000_000,
+    lines: [{ variantId: "cf-test-variant", quantity: 1, unitPricePaise: 4_500_000, discountPaise: 500_000 }] };
+  const key = crypto.randomUUID();
+  const [first, retry] = await Promise.all([save("/api/sales/confirm", bill, key), save("/api/sales/confirm", bill, key)]);
+  assert.deepEqual([first.status, retry.status].sort(), [200, 201]);
+  const firstBill = (await first.json()).result;
+  assert.equal(firstBill.id, (await retry.json()).result.id);
+  assert.equal(firstBill.duePaise, 0);
+  assert.match(firstBill.documentNumber, /^INV-\d{4}-\d{4}$/);
+  assert.equal((await save("/api/sales/confirm", { ...bill, paidNowPaise: 0 }, key)).status, 409);
+  const stock = await owner("/api/inventory/balances");
+  assert.equal((await stock.json()).variants[0].quantity, 2);
+  const overstock = { ...bill, paidNowPaise: 0, lines: [{ ...bill.lines[0], quantity: 3 }] };
+  assert.equal((await save("/api/sales/confirm", overstock)).status, 409);
+
+  const booking = { customerId: "cf-test-customer", pieceId: "cf-test-piece", agreedRentalFeePaise: 250_000,
+    advancePaise: 100_000, depositPaise: 200_000, scheduledPickupAt: "2030-01-04T09:00:00.000Z", scheduledReturnAt: "2030-01-05T09:00:00.000Z" };
+  const reservations = await Promise.all([save("/api/rentals/reserve", booking), save("/api/rentals/reserve", booking)]);
+  assert.deepEqual(reservations.map(response => response.status).sort(), [201, 409]);
+  const saved = (await reservations.find(response => response.status === 201).json()).result;
+  const receipt = await owner(`/api/documents?sourceId=${saved.id}`);
+  const [doc] = (await receipt.json()).documents;
+  assert.equal(doc.totals_snapshot.feeBalanceDuePaise, 150_000);
+  assert.equal(doc.totals_snapshot.depositHeldPaise, 200_000);
 });

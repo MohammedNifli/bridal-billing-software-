@@ -1,6 +1,6 @@
 # Cloudflare migration test
 
-The local Worker serves the React build, signs in local test accounts, reads sample catalogue, sales, and rental data from D1, and round-trips a test image in R2. The sales list, rental list, and rental availability endpoint require an owner or counter session. Transaction writes return a migration error until their D1 implementations are ready. The hosted preview is gated on staff provisioning and the write workflows.
+The Worker serves the React build and supports sample sign-in, invoice confirmation, reservation, and document readback. It uses one D1 batch per save so a failed stock deduction or reservation conflict rolls back the whole operation. Payment allocations and refundable deposits are recorded separately. Use only sample data with this Worker. Returns, rental pickup and settlement, reporting, scheduled reminders, and the regular product photo upload flow are outside this preview.
 
 ## Run locally
 
@@ -16,14 +16,14 @@ npx --yes wrangler@4.177.0 d1 execute DB --local --file tests/cloudflare/local-s
 npx --yes wrangler@4.177.0 dev --local --ip 127.0.0.1 --port 8787 --config wrangler.preview.jsonc
 ```
 
-In a second terminal in `implementation/`, run `node --test tests/cloudflare/preview-smoke.mjs` against Wrangler and `node --test tests/cloudflare/d1-models.mjs` for the SQLite reservation constraints. The tests use isolated state. The environment setting keeps the existing `.env` values out of the Worker. The tests do not read the shop's PostgreSQL records or upload folder. Leave the existing Windows launcher and its configuration in place to use the full application.
+In a second terminal in `implementation/`, run `node --test tests/cloudflare/preview-smoke.mjs` against Wrangler and `node --test tests/cloudflare/d1-models.mjs` for the SQLite reservation constraints. Start Wrangler and apply the migrations and both seeds with a fresh `--persist-to` directory for each HTTP test run, since the tests consume stock and reserve sample dates. The environment setting keeps the existing `.env` values out of the Worker. The tests do not read the shop's PostgreSQL records or upload folder. Leave the existing Windows launcher and its configuration in place to use the full application.
 
 ## Before the first hosted preview
 
-1. Provision separate hosted staff identities and protect their sign-in with Cloudflare Access. Keep `tests/cloudflare/local-staff.sql` in local tests. Migrate the app's private photo routes to the R2 binding.
-2. Port billing, stock, rentals, and accounting together with their transaction guarantees. Verify concurrent bookings, failed transactions, refund limits, and reconciled ledgers with isolated sample fixtures.
-3. Port the reminder job to a Worker schedule and verify that retries do not duplicate reminders.
-4. Configure the test Worker to use the hosted resources below. Protect app and preview URLs with Cloudflare Access before sharing them. Configure runtime secrets and apply D1 migrations to the test database. Start with sample records and test the complete workflows there before moving real records.
+1. Authorize Wrangler on the Cloudflare account that owns the test resources. Confirm the Worker is protected by Cloudflare Access for all traffic before enabling a route.
+2. Apply the D1 migrations and sample records to the test database. Create a separate hosted staff account. Keep `tests/cloudflare/local-staff.sql` in local tests.
+3. Verify the hosted URL requires Cloudflare Access and staff authorization. Test invoice and reservation saves with sample data before sharing the link.
+4. Before hosting real records, port and verify the remaining finance, inventory, rental, reporting, photo upload, and reminder workflows.
 
 ### Hosted test resources
 
@@ -32,4 +32,4 @@ In a second terminal in `implementation/`, run `node --test tests/cloudflare/pre
 | `DB` | D1 database `boutique-os-test` | `925cf5fb-b4dd-4e59-83bf-3ba6830d7688` |
 | `PRODUCT_PHOTOS` | Private R2 bucket `boutique-os-test-photos` | |
 
-`wrangler.hosted-preview.jsonc` records these bindings. It keeps the public Worker and preview URLs disabled while the write workflows are being migrated. The local configuration uses separate emulator resources.
+`wrangler.hosted-preview.jsonc` keeps the Worker and preview URLs disabled until Cloudflare Access is in place. Every hosted request, including static assets, goes through the Worker and must carry an authenticated Access identity. The local configuration uses separate emulator resources.
