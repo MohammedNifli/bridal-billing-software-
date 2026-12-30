@@ -41,6 +41,47 @@ test("the R2 test returns the sample PNG and the unfinished billing API fails cl
 });
 
 test("the migration checks are inaccessible on a hosted hostname", async () => {
-  const response = await worker.fetch(new Request("https://preview.example/__cloudflare/sample-catalogue"), {});
-  assert.equal(response.status, 404);
+  for (const path of ["/__cloudflare/sample-catalogue", "/api/sales", "/api/rentals"]) {
+    const response = await worker.fetch(new Request(`https://preview.example${path}`), {});
+    assert.equal(response.status, 404);
+  }
+});
+
+test("sales and rentals show sample balances in paise, with deposits separate", async () => {
+  const sales = await request("/api/sales");
+  assert.equal(sales.status, 200);
+  const [sale] = (await sales.json()).sales;
+  assert.equal(sale.subtotal_paise, 4_500_000);
+  assert.equal(sale.discount_paise, 500_000);
+  assert.equal(sale.total_paise, 4_000_000);
+  assert.equal(sale.charged_paise - sale.paid_paise, 0);
+
+  const rentals = await request("/api/rentals?status=reserved");
+  assert.equal(rentals.status, 200);
+  const [rental] = (await rentals.json()).rentals;
+  assert.equal(rental.total_paid_paise, 100_000);
+  assert.equal(rental.customer_due_paise, 150_000);
+  assert.equal(rental.deposit_held_paise, 200_000);
+});
+
+test("the rental availability API includes the cleaning buffer", async () => {
+  const availability = async (pickup, returnAt) => {
+    const params = new URLSearchParams({ pieceId: "cf-test-piece", pickup, return: returnAt });
+    const response = await request(`/api/rentals/availability?${params}`);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const overlap = await availability("2030-01-02T12:00:00Z", "2030-01-03T12:00:00Z");
+  assert.equal(overlap.available, false);
+  assert.equal(overlap.cleaningBufferHours, 24);
+  assert.equal(overlap.conflicts[0].booking_number, "RB-CF-SAMPLE-01");
+
+  const adjacent = await availability("2030-01-03T09:00:00Z", "2030-01-04T09:00:00Z");
+  assert.equal(adjacent.available, true);
+  assert.deepEqual(adjacent.conflicts, []);
+
+  const invalid = await request("/api/rentals/availability?pieceId=cf-test-piece&pickup=2030-02-30T09:00:00Z&return=2030-03-04T09:00:00Z");
+  assert.equal(invalid.status, 400);
+  const reserve = await request("/api/rentals/reserve", { method: "POST" });
+  assert.equal(reserve.status, 503);
 });

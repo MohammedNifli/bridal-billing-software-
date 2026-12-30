@@ -1,3 +1,5 @@
+import { listRentals, listSales, rentalAvailability } from "./billing-rental-reads.mjs";
+
 const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 const json = (body, status = 200) => Response.json(body, {
@@ -40,7 +42,16 @@ export default {
         }
       }
 
-      return json({ error: { code: "MIGRATION_INCOMPLETE", message: "The Boutique OS API is not connected in this local Worker yet." } }, 503);
+      if (request.method === "GET") {
+        if (url.pathname === "/api/sales") return json(await listSales(env.DB));
+        if (url.pathname === "/api/rentals") return json(await listRentals(env.DB, url.searchParams.get("status") ?? ""));
+        if (url.pathname === "/api/rentals/availability") {
+          const [status, body] = await rentalAvailability(env.DB, url.searchParams);
+          return json(body, status);
+        }
+      }
+
+      return json({ error: { code: "MIGRATION_INCOMPLETE", message: "This Boutique OS operation is not connected in the local Worker yet." } }, 503);
     } catch (error) {
       console.error("Cloudflare migration check failed", error);
       return json({ error: { message: "The local migration check failed. Check the Worker log." } }, 503);
