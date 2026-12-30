@@ -5,8 +5,9 @@ import { useAuth } from "../../lib/auth";
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("owner@boutique.local");
-  const [password, setPassword] = useState("Owner@1234");
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const [email, setEmail] = useState(local ? "owner@boutique.local" : "");
+  const [password, setPassword] = useState(local ? "Owner@1234" : "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -15,8 +16,8 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email, password);
-      navigate("/");
+      const staff = await login(email, password);
+      navigate(staff.checkoutOnly ? "/billing" : "/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed");
     } finally {
@@ -39,8 +40,10 @@ export function LoginPage() {
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1">Staff Email</label>
+            <label htmlFor="staff-email" className="block text-sm font-medium text-stone-700 mb-1">Staff Email</label>
             <input
+              id="staff-email"
+              autoComplete="username"
               type="email"
               required
               value={email}
@@ -49,8 +52,10 @@ export function LoginPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1">Password</label>
+            <label htmlFor="staff-password" className="block text-sm font-medium text-stone-700 mb-1">Password</label>
             <input
+              id="staff-password"
+              autoComplete="current-password"
               type="password"
               required
               value={password}
@@ -72,12 +77,12 @@ export function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-stone-100 text-xs text-stone-500 space-y-1">
+        {local && <div className="mt-6 pt-5 border-t border-stone-100 text-xs text-stone-500 space-y-1">
           <div className="font-semibold text-stone-700">Sample pilot accounts (dev only):</div>
           <div>Owner: <code>owner@boutique.local</code> / <code>Owner@1234</code></div>
           <div>Counter: <code>counter@boutique.local</code> / <code>Counter@1234</code></div>
           <div>Tailor: <code>tailor@boutique.local</code> / <code>Tailor@1234</code></div>
-        </div>
+        </div>}
       </div>
     </div>
   );

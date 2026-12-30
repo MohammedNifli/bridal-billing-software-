@@ -12,16 +12,18 @@ import { runWorkerTick } from "../../modules/m13-notifications/workerService.js"
  * - Unallocated invoice-level supplier payment example on RL-R03
  */
 export async function runSeed(): Promise<void> {
-  const ownerPass = process.env.SEED_OWNER_PASSWORD ?? "Owner@1234";
-  const counterPass = process.env.SEED_COUNTER_PASSWORD ?? "Counter@1234";
-  const tailorPass = process.env.SEED_TAILOR_PASSWORD ?? "Tailor@1234";
-
   await withTransaction(async (client) => {
     const { rows: existing } = await client.query("SELECT id FROM staff LIMIT 1");
     if (existing[0]) {
       console.log("[seed] database already seeded — skipping");
       return;
     }
+
+    const passwords = [process.env.SEED_OWNER_PASSWORD, process.env.SEED_COUNTER_PASSWORD, process.env.SEED_TAILOR_PASSWORD];
+    if (process.env.NODE_ENV === "production" && passwords.some(value => !value || value.length < 16)) {
+      throw new Error("Set all three generated staff passwords before seeding a hosted database.");
+    }
+    const [ownerPass = "Owner@1234", counterPass = "Counter@1234", tailorPass = "Tailor@1234"] = passwords;
 
     // M01 Settings
     await client.query(

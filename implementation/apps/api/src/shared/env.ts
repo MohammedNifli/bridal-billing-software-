@@ -11,6 +11,7 @@ loadDotenv();
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   API_PORT: z.coerce.number().int().positive().default(4000),
+  API_HOST: z.enum(["127.0.0.1", "0.0.0.0"]).default("127.0.0.1"),
   WEB_ORIGIN: z.string().default("http://localhost:5173"),
   PRINTER_MODE: z.enum(["lan","bluetooth"]).default("lan"),
   PRINTER_LAN_HOST: z.string().trim().optional(),
@@ -41,5 +42,9 @@ const envSchema = z.object({
     .transform((v) => v !== "false"),
 });
 
-export const env = envSchema.parse(process.env);
+export const env = envSchema.parse({
+  ...process.env,
+  API_PORT: process.env.API_PORT ?? process.env.PORT,
+  WEB_ORIGIN: process.env.WEB_ORIGIN ?? process.env.RENDER_EXTERNAL_URL,
+});
 export const REPO_ROOT = path.resolve(__dirname, "../../../../");

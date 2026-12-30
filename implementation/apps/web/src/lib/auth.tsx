@@ -8,12 +8,13 @@ export interface StaffUser {
   email: string;
   fullName: string;
   role: StaffRole;
+  checkoutOnly?: boolean;
 }
 
 interface AuthContextValue {
   staff: StaffUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<StaffUser>;
   logout: () => Promise<void>;
 }
 
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     queryClient.clear();
     setStaff(res.staff);
+    return res.staff;
   };
 
   const logout = async () => {
