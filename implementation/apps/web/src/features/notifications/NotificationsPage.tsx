@@ -55,7 +55,7 @@ export function NotificationsPage() {
         {staff?.role!=="tailor"&&<div className="text-xs">
           {health.isPending ? <span role="status">Checking automatic alerts…</span> : health.error ? <span>Scheduler status unavailable</span> : health.data?.healthy ? (
             <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-full">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Automatic alerts up to date
+            <CheckCircle2 className="h-3.5 w-3.5" /> {health.data?.mode === "live_rentals" ? "Live rental reminders" : "Automatic alerts up to date"}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-full">

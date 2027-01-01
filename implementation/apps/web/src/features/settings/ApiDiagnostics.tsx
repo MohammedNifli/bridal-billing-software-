@@ -12,10 +12,12 @@ const charts = [
 export function ApiDiagnostics() {
   const query = useQuery({
     queryKey:["api-diagnostics"],
-    queryFn:()=>apiFetch<{requests:number;routes:Route[]}>("/api/diagnostics"),
+    queryFn:()=>apiFetch<{requests:number;routes:Route[];scope?: "worker_instance"}>("/api/diagnostics"),
     refetchInterval:30000,
   });
-  return <Panel title="API health" description="Last 15 minutes, up to 2,000 requests on this server. Updates every 30 seconds. Restarting the server clears the charts.">
+  return <Panel title="API health" description={query.data?.scope === "worker_instance"
+    ? "Last 15 minutes on the Cloudflare instance serving this request. Counts can vary between refreshes."
+    : "Last 15 minutes, up to 2,000 requests on this server. Updates every 30 seconds. Restarting the server clears the charts."}>
     {query.error ? <Notice error={query.error}/> : !query.data ? <p role="status">Loading request activity…</p> : <>
       <p>{query.data.requests} requests observed</p>
       <div className="grid gap-5 mt-4 lg:grid-cols-3">{charts.map(({key,title})=>{

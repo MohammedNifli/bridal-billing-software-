@@ -1,3 +1,4 @@
+import {useCategoryFilter} from "../products-stock/Categories";
 import {CustomerRecord} from "../customers/CustomerRecord";
 import {ReservationForm} from "./ReservationForm";
 import { useEffect,useState } from "react";
@@ -23,7 +24,11 @@ export function RentalsPage(){
   const [filter,setFilter]=useState(params.get("status")??"");const [message,setMessage]=useState("");const [dialog,setDialog]=useState<{r:any;kind:string}|null>(null);const [document,setDocument]=useState<string|null>(null);
 
   const [collection,setCollection]=useState<any|null>(null);
+  const categories=useCategoryFilter();
+  const pieces=useQuery({queryKey:["pieces"],queryFn:()=>apiFetch<{pieces:{id:string;product_id:string}[]}>("/api/inventory/pieces"),enabled:!!categories.active});
+  const productIds=new Map(pieces.data?.pieces.map(p=>[p.id,p.product_id]));
   const rentals=useQuery({queryKey:["rentals",filter],queryFn:()=>apiFetch<{rentals:any[]}>(`/api/rentals?status=${filter}`),refetchInterval:30000,enabled:!creating});
+  const bookings=rentals.data?.rentals.filter(r=>categories.matches(productIds.get(r.piece_id)??"")&&`${r.booking_number} ${r.customer_name} ${r.piece_code}`.toLowerCase().includes(search.toLowerCase()));
   const activeRecord=params.get("booking");
   const linkedReady=!!rentals.data?.rentals.some(row=>row.id===activeRecord);
   useEffect(()=>{
@@ -36,7 +41,7 @@ export function RentalsPage(){
   const refresh=()=>{void qc.invalidateQueries();};
 
   if(creating)return <ReservationForm onBack={()=>setParams({})} onSaved={booking=>{
-    setFilter("reserved");setSearch("");setParams({booking:booking.id},{replace:true});
+    setFilter("reserved");categories.clear();setSearch("");setParams({booking:booking.id},{replace:true});
     setMessage(`Booking ${booking.bookingNumber} saved.`);refresh();setDocument(booking.id);
   }}/>;
 
@@ -46,7 +51,7 @@ export function RentalsPage(){
 
     <Panel title="Bookings"><div className="flex flex-wrap gap-2 mb-4">{["","reserved","picked_up","returned","settled","cancelled"].map(s=><button key={s} className={filter===s?"btn":"btn-secondary"} onClick={()=>setFilter(s)}>{s?s.replaceAll("_"," "):"All bookings"}</button>)}</div>
 
-      <label className="list-search mb-4"><input aria-label="Search bookings" placeholder="Find a customer, booking or dress code…" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="overflow-x-auto"><table className="data-table responsive-rentals"><thead><tr><th>Booking / customer</th><th>Dress</th><th>Dates</th><th>State</th><th>Money</th><th>Actions</th></tr></thead><tbody>{rentals.data?.rentals.filter(r=>`${r.booking_number} ${r.customer_name} ${r.piece_code}`.toLowerCase().includes(search.toLowerCase())).map(r=><tr id={`booking-${r.id}`} key={r.id} className={params.get("booking")===r.id?"bg-rose-50":""}>
+      <div className="list-toolbar collection-toolbar mb-4">{categories.control}<label className="list-search"><input aria-label="Search bookings" placeholder="Find a customer, booking or dress code…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>{categories.active&&<Notice error={pieces.error}/>}<div className="overflow-x-auto"><table className="data-table responsive-rentals"><thead><tr><th>Booking / customer</th><th>Dress</th><th>Dates</th><th>State</th><th>Money</th><th>Actions</th></tr></thead><tbody>{bookings?.map(r=><tr id={`booking-${r.id}`} key={r.id} className={params.get("booking")===r.id?"bg-rose-50":""}>
 
         <td><strong>{r.booking_number}</strong><p className="text-stone-500 mt-1">{r.customer_name}</p></td><td><Link className="text-rose-700 font-medium" to={`/dresses/${r.piece_id}`}>{r.piece_code}</Link></td>
 
@@ -64,7 +69,7 @@ export function RentalsPage(){
             <button className="btn-secondary" onClick={()=>setCollection(r)}>Collect balance</button>}
           <button className="btn-secondary" onClick={()=>setDocument(r.id)}>Receipts</button></div></td></tr>)}</tbody></table></div>
 
-      {rentals.data?.rentals.filter(r=>`${r.booking_number} ${r.customer_name} ${r.piece_code}`.toLowerCase().includes(search.toLowerCase())).length===0&&<Empty>No bookings in this view. Create a reservation above.</Empty>}
+      {bookings?.length===0&&(!categories.active||pieces.isSuccess)&&<Empty>No matching bookings. Check the search and filters.</Empty>}
 
     </Panel>
 

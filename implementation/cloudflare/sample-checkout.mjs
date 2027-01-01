@@ -1,6 +1,6 @@
 import { parseInstant } from "./billing-rental-reads.mjs";
 
-class CheckoutError extends Error {
+export class CheckoutError extends Error {
   constructor(message, status = 400) {
     super(message);
     this.status = status;
@@ -24,7 +24,7 @@ const date = value => {
   return instant.toISOString();
 };
 
-function price(amount, settings) {
+export function price(amount, settings) {
   const rate = BigInt(settings.default_tax_rate_bps);
   const mode = settings.tax_mode;
   const divisor = mode === "inclusive" ? 10_000n + rate : 10_000n;

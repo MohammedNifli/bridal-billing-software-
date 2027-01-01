@@ -1,3 +1,4 @@
+import {useCategoryFilter} from "../products-stock/Categories";
 import {useEffect,useRef,useState} from "react";
 import {useMutation,useQuery} from "@tanstack/react-query";
 import {ArrowLeft} from "lucide-react";
@@ -57,6 +58,7 @@ export function ReservationForm({onBack,onSaved}:{
     queryKey:["business-settings"],
     queryFn:()=>apiFetch<{settings:{tax_mode:string;default_tax_rate_bps:number;sample_mode:boolean}|null}>("/api/settings"),
   });
+  const categories=useCategoryFilter();
   const pieces=useQuery({queryKey:["pieces"],queryFn:()=>apiFetch<{pieces:RentalPiece[]}>("/api/inventory/pieces")});
   const datesValid=!!pickup&&!!returnAt&&new Date(returnAt)>new Date(pickup);
   const pieceId=piece?.id;
@@ -130,9 +132,10 @@ export function ReservationForm({onBack,onSaved}:{
               <div id="rental-return"><Field label="Return date and time"><input type="datetime-local" required min={pickup} value={returnAt} onChange={e=>setReturnAt(e.target.value)}/></Field></div>
             </div>
             <div id="rental-dress">
+              {categories.control&&<div className="mb-3 flex items-center gap-3 flex-wrap text-sm">Filter dress choices {categories.control}</div>}
               <SearchPicker label="Physical dress" placeholder="Search by dress name or piece code" loading={pieces.isPending} error={pieces.isError}
                 selected={piece?pieceChoice(piece):undefined}
-                choices={(pieces.data?.pieces??[]).filter(p=>p.maintenance_state!=="retired").map(pieceChoice)}
+                choices={(pieces.data?.pieces??[]).filter(p=>p.maintenance_state!=="retired"&&categories.matches(p.product_id)).map(pieceChoice)}
                 onSelect={choice=>{
                   const next=pieces.data?.pieces.find(p=>p.id===choice?.id)??null;
                   setPiece(next);

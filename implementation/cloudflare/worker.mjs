@@ -3,6 +3,17 @@ import { accessStaff, sessionStaff, staffAuth } from "./staff-auth.mjs";
 import { saveSampleCheckout } from "./sample-checkout.mjs";
 import { checkoutLookup } from "./checkout-lookups.mjs";
 import { accessIdentity } from "./access-identity.mjs";
+import { customerRoute } from "./customer-routes.mjs";
+import { fileRoute } from "./files-routes.mjs";
+import { catalogueRoute } from "./catalogue-routes.mjs";
+import { inventoryRoute } from "./inventory-routes.mjs";
+import { rescheduleRental } from "./rental-schedule.mjs";
+import { rentalReturnRoute } from "./rental-returns.mjs";
+import { readDashboard } from "./dashboard.mjs";
+import { settingsRoute } from "./settings-routes.mjs";
+import { diagnosticsSnapshot, recordApiRequest } from "./api-diagnostics.mjs";
+import { rentalReminderRoute } from "./rental-reminders.mjs";
+import { customOrderRoute } from "./custom-orders.mjs";
 
 const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -13,20 +24,33 @@ const json = (body, status = 200) => Response.json(body, {
 
 export default {
   async fetch(request, env, ctx) {
+    const started = Date.now();
+    const response = await handleRequest(request, env, ctx);
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/api/") && path !== "/api/diagnostics") recordApiRequest(request.method, path, response.status, Date.now() - started);
+    return response;
+  },
+};
+
+async function handleRequest(request, env, ctx) {
     const url = new URL(request.url);
     const hosted = env.HOSTED_SAMPLE_PREVIEW === "true";
+    const appLogin = hosted && env.BOUTIQUE_STAFF_LOGIN === "true";
     const local = !hosted && localHosts.has(url.hostname);
     if (!local && !hosted) {
       return json({ error: { message: "Not found" } }, 404);
     }
 
     try {
-      const identity = hosted ? await accessIdentity(request, env, ctx) : null;
-      if (hosted && !identity?.email) return json({ error: { message: "Sign in through Cloudflare Access." } }, 403);
+      const identity = hosted && !appLogin ? await accessIdentity(request, env, ctx) : null;
+      if (hosted && !appLogin && !identity?.email) return json({ error: { message: "Sign in through Cloudflare Access." } }, 403);
+      if (appLogin && env.CHECKOUT_ONLY === "true" && request.method === "GET" && url.pathname === "/") {
+        return Response.redirect(new URL("/billing", url), 302);
+      }
       if (!local && url.pathname.startsWith("/__cloudflare/")) return json({ error: { message: "Not found" } }, 404);
       if (request.method === "GET" && url.pathname === "/health") {
         await env.DB.prepare("SELECT id FROM products LIMIT 1").first();
-        await env.PRODUCT_PHOTOS.head("__migration-check__/health");
+        if (env.PRODUCT_PHOTOS) await env.PRODUCT_PHOTOS.head("__migration-check__/health");
         return json({ status: "ok", mode: "local-migration", db: "connected", photos: "connected" });
       }
 
@@ -52,10 +76,33 @@ export default {
         }
       }
 
-      const findStaff = () => hosted ? accessStaff(env.DB, identity) : sessionStaff(request, env.DB);
+      const findStaff = () => local || appLogin ? sessionStaff(request, env.DB) : accessStaff(env.DB, identity);
+      if (/^\/api\/custom-orders(?:\/|$)/.test(url.pathname)) {
+        const staff = await findStaff();
+        if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
+        const result = await customOrderRoute(request, env.DB, staff);
+        if (result) return result;
+      }
+      if (/^\/api\/notifications(?:\/|$)/.test(url.pathname)) {
+        const staff = await findStaff();
+        if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
+        const result = await rentalReminderRoute(request, env.DB, staff);
+        if (result) return result;
+      }
+      if (request.method === "GET" && url.pathname === "/api/diagnostics") {
+        const staff = await findStaff();
+        if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
+        if (staff.role !== "owner") return json({ error: { message: "Owner permission required." } }, 403);
+        return json(diagnosticsSnapshot());
+      }
       if (url.pathname.startsWith("/api/auth/")) {
         const action = url.pathname.slice(10);
-        if (local) return await staffAuth(request, env.DB, action);
+        if (local || appLogin) return await staffAuth(request, env.DB, action, {
+          loginLimit: env.STAFF_LOGIN_LIMIT,
+          hostedLogin: appLogin,
+          checkoutOnly: appLogin && env.CHECKOUT_ONLY === "true",
+          samplePassword: env.SAMPLE_TEST_PASSWORD,
+        });
         if (action === "logout" && request.method === "POST") return json({ ok: true, accessLogout: true });
         if (action === "me" && request.method === "GET") {
           const staff = await findStaff();
@@ -64,14 +111,47 @@ export default {
         return json({ error: { message: "Use your approved Cloudflare Access email to sign in." } }, 403);
       }
 
-      if (/^\/api\/(sales|rentals|settings|customers|inventory|documents)(\/|$)/.test(url.pathname)) {
+      if (request.method === "GET" && url.pathname === "/api/reports/dashboard") {
         const staff = await findStaff();
         if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
-        if (staff.role !== "owner" && staff.role !== "counter" && url.pathname !== "/api/settings") {
+        if (!["owner", "counter"].includes(staff.role)) return json({ error: { message: "This staff role cannot view the boutique overview." } }, 403);
+        return json(await readDashboard(env.DB, staff.role));
+      }
+
+      if (/^\/api\/(settings|audit)(\/|$)/.test(url.pathname)) {
+        const staff = await findStaff();
+        if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
+        const result = await settingsRoute(request, env.DB, staff);
+        if (result) return result;
+      }
+
+      if (/^\/api\/(sales|rentals|customers|inventory|documents|files|catalogue)(\/|$)/.test(url.pathname)) {
+        const staff = await findStaff();
+        if (!staff) return json({ error: { message: "Sign in to continue." } }, 401);
+        if (/^\/api\/files(?:\/|$)/.test(url.pathname)) return await fileRoute(request, env, staff);
+        if (staff.role !== "owner" && staff.role !== "counter") {
           return json({ error: { message: "This staff role cannot use billing or rentals." } }, 403);
+        }
+        if (/^\/api\/catalogue(?:\/|$)/.test(url.pathname)) {
+          const result = await catalogueRoute(request, env.DB, staff);
+          if (result) return result;
+        }
+        if (/^\/api\/inventory(?:\/|$)/.test(url.pathname) || /^\/api\/catalogue\/materials\/?$/.test(url.pathname)) {
+          const result = await inventoryRoute(request, env.DB, staff);
+          if (result) return result;
+        }
+        if (/^\/api\/customers(?:\/|$)/.test(url.pathname)) {
+          const result = await customerRoute(request, env.DB, staff);
+          if (result) return result;
         }
         if (request.method === "POST" && ["/api/sales/confirm", "/api/rentals/reserve"].includes(url.pathname)) {
           return await saveSampleCheckout(request, env.DB, staff, url.pathname === "/api/sales/confirm");
+        }
+        const reschedule = /^\/api\/rentals\/([^/]+)\/reschedule$/.exec(url.pathname);
+        if (request.method === "POST" && reschedule) return await rescheduleRental(request, env.DB, staff, reschedule[1]);
+        if (url.pathname.startsWith("/api/rentals/")) {
+          const result = await rentalReturnRoute(request, env.DB, staff);
+          if (result) return result;
         }
       }
 
@@ -95,8 +175,7 @@ export default {
       console.error("Cloudflare migration check failed", error);
       return json({ error: { message: "The local migration check failed. Check the Worker log." } }, 503);
     }
-  },
-};
+}
 
 // A generated 1 × 1 PNG used to verify that image bytes survive a storage round trip.
 const samplePng = Uint8Array.from(atob(

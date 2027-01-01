@@ -1,3 +1,4 @@
+import {useCategoryFilter} from "../products-stock/Categories";
 import {SearchPicker} from "../../components/SearchPicker";
 import {ProductPhoto} from "../products-stock/ProductPhoto";
 import {AddCustomerDialog,type CustomerChoice} from "../customers/AddCustomerDialog";
@@ -60,6 +61,7 @@ export function BillingPage(){
     return()=>window.removeEventListener("beforeunload",warn);
   },[dirty,storageUnavailable]);
   const customers=useQuery({queryKey:["customers",customerQuery],queryFn:()=>apiFetch<{customers:CustomerChoice[]}>(`/api/customers?q=${encodeURIComponent(customerQuery)}`)});
+  const categories=useCategoryFilter();
   const stock=useQuery({queryKey:["balances"],queryFn:()=>apiFetch<{variants:any[]}>("/api/inventory/balances")});
   const settings=useQuery({queryKey:["business-settings"],queryFn:()=>apiFetch<any>("/api/settings")});
   const sales=useQuery({queryKey:["sales"],queryFn:()=>apiFetch<{sales:any[]}>("/api/sales")});
@@ -131,12 +133,13 @@ export function BillingPage(){
           onSelect={c=>patch({selected:customers.data?.customers.find(row=>row.id===c?.id)??null})}/></div>
         <div className="flex flex-wrap gap-3"><button type="button" className="btn-secondary" onClick={()=>setAdding(true)}>Add customer</button>
           {selected&&<button type="button" className="btn-secondary" onClick={()=>setHistory(true)}>Customer history &amp; payments</button>}</div>
+        {categories.control&&<div className="flex gap-3 flex-wrap items-center text-sm">Filter item choices {categories.control}</div>}
         {lines.map((line,i)=>{
           const variant=variants.find(v=>v.id===line.variantId);
           return <div key={i} id={`bill-item-${i}`} className="grid grid-cols-2 lg:grid-cols-6 gap-3 border-t border-stone-200 pt-4">
             <div className="col-span-2">
               <SearchPicker label={`Item ${i+1}`} placeholder="Search dress name or scan a SKU" selected={variant?dressChoice(variant):undefined}
-                choices={variants.map(dressChoice)} loading={stock.isPending}
+                choices={variants.filter(v=>categories.matches(v.product_id)).map(dressChoice)} loading={stock.isPending}
                 onSelect={c=>{
                   const next=variants.find(v=>v.id===c?.id);
                   update(i,{variantId:next?.id??"",price:next?.sale_price_paise!=null?String(Number(next.sale_price_paise)/100):""});

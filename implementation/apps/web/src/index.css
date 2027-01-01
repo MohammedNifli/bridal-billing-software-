@@ -168,15 +168,15 @@ button:disabled { cursor: wait; opacity: .55; }
   .app-sidebar .nav-item { min-height: 44px; }
 }
 
-/* Satin navigation and actions sit above matte work surfaces. */
+/* Atelier workspace: light navigation, crimson actions and champagne selection marker. */
 @media screen {
   :root {
-    --wine: #861641;
-    --muted: #6f5360;
-    --line: #e6d9df;
-    --paper: #f8f3f5;
-    --satin-primary: linear-gradient(180deg, #9d3158, #79163d);
-    --pearl-surface: #fffcfd;
+    --wine: #722041;
+    --muted: #645c65;
+    --line: #e4dfe2;
+    --paper: #fcfaf8;
+    --satin-primary: linear-gradient(135deg,#80274a,#631838);
+    --pearl-surface: white;
   }
 
   .app-frame {
@@ -184,18 +184,25 @@ button:disabled { cursor: wait; opacity: .55; }
   }
 
   .app-sidebar {
-    background: linear-gradient(112deg, #ffffff0c, transparent 64%),
-      linear-gradient(157deg, #792344, #4e1733);
-    box-shadow: inset -1px 0 #f4b4ce45;
+    background: white;
+    color: #28232b;
+    border-right: 1px solid var(--line);
   }
-
-  .atelier-wordmark > span { color: #ffc6da; }
-  .app-sidebar .nav-item:hover:not(.is-active) { background: #ffffff1c; }
-  .app-sidebar .nav-item.is-active {
-    background: #963a5b;
-    box-shadow: inset 3px 0 #ffd4e4, inset 0 1px #f4a4c47d, 0 2px 5px #2e082450;
-  }
-
+  .app-sidebar .atelier-brand { padding: 15px 20px; border-bottom: 1px solid var(--line); }
+  .app-sidebar .atelier-wordmark { font-size: 1.75rem; font-weight:400; letter-spacing:-.04em; }
+  .atelier-wordmark > span { color: var(--wine); font-size:1.28em; }
+  .app-sidebar nav { padding: 8px 10px; scrollbar-color: #c9bcc3 transparent; }
+  .app-sidebar .nav-group { margin-bottom: 12px; }
+  .app-sidebar .nav-group > p { color: var(--muted); letter-spacing:.12em; text-transform:uppercase; font-size:.68rem; font-weight:650; margin:8px 0 5px; }
+  .app-sidebar .nav-item { color: #2c2630; min-height: 38px; padding: 8px 12px; margin: 1px 0; }
+  .app-sidebar .nav-item:hover:not(.is-active), .sidebar-person .icon-button:hover { background:#f7eef2; color:var(--wine); }
+  .app-sidebar .nav-item.is-active { background:var(--satin-primary); color:white; box-shadow:inset 3px 0 #d7b07a; }
+  .app-sidebar .nav-item:focus-visible { outline:2px solid #a82d58; outline-offset:1px; }
+  .app-sidebar .nav-item.is-active:focus-visible { outline:2px solid white; outline-offset:-4px; }
+  .sidebar-person { border-color:var(--line); padding:14px; }
+  .sidebar-person span { color:var(--muted); }
+  .person-avatar,.nav-item:not(.is-active) .nav-count { background:var(--wine); color:white; }
+  .app-sidebar .mobile-close { color:var(--wine); }
   .app-topbar {
     background: var(--pearl-surface);
     box-shadow: 0 3px 14px #66123808;
@@ -238,8 +245,8 @@ button:disabled { cursor: wait; opacity: .55; }
     border-color: #ddc6d2;
   }
   .data-table th {
-    background: #f4eaef;
-    color: #664353;
+    background: #faf9fa;
+    color: #504953;
   }
   .data-table tbody tr:hover, .data-table tbody tr:focus-within { background: #fff1f8; }
 

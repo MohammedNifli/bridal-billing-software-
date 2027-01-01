@@ -9,6 +9,12 @@ const hex = bytes => Array.from(new Uint8Array(bytes), byte => byte.toString(16)
 const unhex = value => Uint8Array.from(value.match(/../g), pair => Number.parseInt(pair, 16));
 const digest = async token => hex(await crypto.subtle.digest("SHA-256", encoder.encode(token)));
 
+export async function issueStaffPassword() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const password = btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return { password, passwordHash: `issued-sha256$${await digest(password)}` };
+}
+
 export async function passwordHash(password, salt = hex(crypto.getRandomValues(new Uint8Array(16)))) {
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({
@@ -24,6 +30,15 @@ async function passwordMatches(password, stored) {
   const computed = format.exec(await passwordHash(password, salt));
   const equal = timingSafeEqual(unhex(computed[2]), unhex(storedParts?.[2] ?? "0".repeat(64)));
   return Boolean(storedParts) && equal;
+}
+
+async function issuedPasswordMatches(password, stored) {
+  // Hosted staff passwords are 32 random bytes issued by the deployment operator.
+  // Human-chosen passwords must use the password KDF instead.
+  const expected = /^issued-sha256\$([a-f0-9]{64})$/.exec(stored ?? "")?.[1];
+  const actual = await digest(password);
+  const equal = timingSafeEqual(unhex(actual), unhex(expected ?? "0".repeat(64)));
+  return Boolean(expected) && /^[a-zA-Z0-9_-]{43}$/.test(password) && equal;
 }
 
 function sessionToken(request) {
@@ -58,10 +73,10 @@ function cookie(request, token, maxAge) {
   return `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
-export async function staffAuth(request, db, action) {
+export async function staffAuth(request, db, action, { loginLimit = null, hostedLogin = false, checkoutOnly = false, samplePassword = null } = {}) {
   if (action === "me" && request.method === "GET") {
     const staff = await sessionStaff(request, db);
-    return staff ? json({ staff }, 200) : error("Sign in to continue.", 401);
+    return staff ? json({ staff: checkoutOnly ? { ...staff, checkoutOnly } : staff }, 200) : error("Sign in to continue.", 401);
   }
 
   if (request.method !== "POST" || (action !== "login" && action !== "logout")) return error("Not found", 404);
@@ -79,6 +94,10 @@ export async function staffAuth(request, db, action) {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
     return error("Enter your email and password.", 400);
   }
+  if (hostedLogin) {
+    const limit = await loginLimit?.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" });
+    if (!limit?.success) return error("Too many sign-in attempts. Try again in one minute.", 429);
+  }
   const data = await request.json().catch(() => null);
   if (typeof data?.email !== "string" || typeof data?.password !== "string" || !data.email.trim() ||
       data.email.length > 254 || !data.password || data.password.length > 256) {
@@ -87,7 +106,14 @@ export async function staffAuth(request, db, action) {
   const staff = await db.prepare(`
     SELECT id, email, full_name AS fullName, role, password_hash FROM staff WHERE lower(email) = ? AND is_active = 1
   `).bind(data.email.trim().toLowerCase()).first();
-  if (!await passwordMatches(data.password, staff?.password_hash) || !staff) {
+  let matches = hostedLogin ? await issuedPasswordMatches(data.password, staff?.password_hash)
+    : await passwordMatches(data.password, staff?.password_hash);
+  if (hostedLogin && samplePassword && staff?.id === "cf-public-sample-counter" && staff.role === "counter") {
+    const settings = await db.prepare("SELECT sample_mode FROM business_settings WHERE id = 1").first();
+    matches = settings?.sample_mode === 1 &&
+      timingSafeEqual(unhex(await digest(data.password)), unhex(await digest(samplePassword)));
+  }
+  if (!matches || !staff) {
     return error("Invalid email or password", 401);
   }
 
@@ -98,5 +124,5 @@ export async function staffAuth(request, db, action) {
   commands.push(db.prepare("INSERT INTO sessions (token_hash, staff_id, expires_at) VALUES (?, ?, ?)")
     .bind(await digest(token), staff.id, expires));
   await db.batch(commands);
-  return json({ staff: { id: staff.id, email: staff.email, fullName: staff.fullName, role: staff.role } }, 200, cookie(request, token, sessionSeconds));
+  return json({ staff: { id: staff.id, email: staff.email, fullName: staff.fullName, role: staff.role, ...(checkoutOnly ? {checkoutOnly} : {}) } }, 200, cookie(request, token, sessionSeconds));
 }

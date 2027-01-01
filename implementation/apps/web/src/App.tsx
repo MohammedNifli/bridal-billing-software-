@@ -7,6 +7,8 @@ import { AppShell } from "./components/layout/AppShell";
 const LoginPage = lazy(() => import("./features/auth/LoginPage").then(m => ({ default: m.LoginPage })));
 const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage").then(m => ({ default: m.DashboardPage })));
 const DressDetailPage = lazy(() => import("./features/dresses/DressDetailPage").then(m => ({ default: m.DressDetailPage })));
+const InventoryPage = lazy(() => import("./features/products-stock/InventoryPage").then(m => ({ default: m.InventoryPage })));
+const ProductDetailPage = lazy(() => import("./features/products-stock/ProductDetailPage").then(m => ({ default: m.ProductDetailPage })));
 const ProductsStockPage = lazy(() => import("./features/products-stock/ProductsStockPage").then(m => ({ default: m.ProductsStockPage })));
 const BillingPage = lazy(() => import("./features/billing/BillingPage").then(m => ({ default: m.BillingPage })));
 const RentalsPage = lazy(() => import("./features/rentals/RentalsPage").then(m => ({ default: m.RentalsPage })));
@@ -45,13 +47,17 @@ function ProtectedRoutes() {
         />
         <Route path="/dresses/:pieceId" element={<DressDetailPage />} />
         <Route path="/products" element={<ProductsStockPage />} />
+        <Route path="/products/:productId" element={<ProductDetailPage />} />
         <Route path="/billing" element={<BillingPage />} />
         <Route path="/rentals" element={<RentalsPage />} />
         <Route path="/custom-orders" element={<CustomOrdersPage />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/purchases" element={<PurchasesPage />} />
         <Route path="/expenses" element={<ExpensesPage />} />
-        <Route path="/finance" element={<FinancePage />} />
+        <Route path="/dress-performance" element={<InventoryPage key="performance" performance />} />
+        <Route path="/stock-movements" element={<InventoryPage key="movements" />} />
+        <Route path="/ledgers" element={<FinancePage key="ledger" initialTab="ledger" />} />
+        <Route path="/finance" element={<FinancePage key="overview" />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/settings" element={<SettingsPage />} />

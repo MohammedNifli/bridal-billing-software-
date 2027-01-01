@@ -1,0 +1,106 @@
+@media screen {
+  :root { --type-control:.9375rem; --paper:#fcfaf9; }
+  .app-sidebar .nav-item { font-size:.9375rem; font-weight:500; gap:11px; padding:6px 12px; min-height:35px; line-height:1.35; }
+  .app-sidebar .nav-item.is-active { font-weight:700; }
+  .app-sidebar .nav-group > p,.section-tag { display:block; font-size:.7rem; letter-spacing:.13em; text-transform:uppercase; font-weight:650; color:var(--muted); }
+  .app-sidebar .nav-group { margin-bottom:16px; }
+  .app-sidebar .atelier-brand { padding:8px 21px; }
+  .app-sidebar .atelier-wordmark { font-size:1.9rem; }
+  .app-topbar .theme-switch {color:var(--wine); flex:none; min-width:38px; min-height:38px;}
+  .app-topbar .theme-switch:hover {background:color-mix(in srgb,var(--wine) 10%,transparent);}
+  .app-topbar .topbar-location {min-width:0;}
+  .app-topbar .topbar-location strong {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .app-topbar .topbar-tools {flex:none;}
+  .app-main h1 { font-size:clamp(1.625rem,2.5vw,2.125rem); line-height:1.2; }
+  .section-tag { margin:0 0 6px; }
+  .app-main .page-heading h1::before { width:.55rem; height:.55rem; }
+  .app-main .workspace-tabs button,.app-main .data-table td,.topbar-location,.style-row,.product-facts>div,.profile-line { font-size:.9375rem; }
+  .app-main .data-table th { font-size:.8125rem; }
+  .style-gallery { gap:14px; }
+  .style-card .style-photo { object-fit:cover; object-position:50% 25%; height:clamp(210px,22vw,340px); }
+  .style-card .style-name { font-size:1.125rem; }
+  .style-card .style-name strong { font-weight:600; }
+  .style-services,.style-name small { font-size:.875rem; }
+  .collection-count { font-size:.875rem; color:var(--muted); margin-block:12px!important; }
+  .inventory-grid { font-variant-numeric:tabular-nums; }
+  .inventory-grid :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
+  .inventory-grid .text-action { text-align:left; }
+  .app-main .collection-toolbar { padding:0; background:transparent; border:0; }
+  .app-main .collection-toolbar .list-search { padding:12px 15px; }
+  .app-main .collection-toolbar .category-filter { min-height:48px; }
+}
+@media screen and (min-width:1024px){
+  .app-frame { grid-template-columns:222px minmax(0,1fr); }
+  .app-topbar {height:54px;}
+  .app-main {padding:22px 20px;}
+}
+@media screen and (max-width:1023px){
+  .app-sidebar .nav-item { min-height:44px; }
+  .app-main :is(input,select,textarea) { font-size:1rem; }
+}
+@media screen and (max-width:620px){
+  .style-card .style-photo {height:clamp(150px,48vw,260px);}
+  .style-card .style-name { font-size:1rem; }
+  .app-main .workspace-tabs button {padding:9px;font-size:.875rem;}
+  .app-main .collection-toolbar .category-filter {width:100%;}
+}
+@media screen and (min-width:761px){
+  .inventory-grid.performance :is(td,th):not(:first-child) {text-align:right;}
+}
+@media screen {
+  :root[data-theme=dark] {
+    color-scheme:dark;
+    --paper:#16151a; --pearl-surface:#211f26; --line:#423d48; --muted:#c1b8c3;
+    --wine:#f4aac5; --raised:#302b35; --ink:#f7f2f5; --satin-primary:linear-gradient(120deg,#913459,#762145);
+    color:var(--ink);background:var(--paper);
+  }
+  [data-theme=dark] :is(body,#root,.app-frame,.app-main,.app-workspace,.app-footer) {background:var(--paper);color:var(--ink);}
+  [data-theme=dark] :is(.app-sidebar,.app-topbar,.panel,.money-stat,.workflow-dialog,dialog,.style-list,.style-card,.list-search,.category-filter,.search-launcher,.btn-secondary,.data-table,.mobile-records tr,.report-toolbar,.finance-report-link,.reservation-summary,.command-input,.collection-card,.bg-white,table,tbody,td) {
+    color:var(--ink); background:var(--pearl-surface); border-color:var(--line);
+  }
+  [data-theme=dark] :is(.app-main,.app-sidebar,.app-topbar,dialog,.workflow-dialog) :is(h1,h2,h3,h4,legend,label,strong,.nav-item,.icon-button,.style-link,.style-name,.style-price,.sidebar-person,.product-facts,.profile-line,.field,.money,.topbar-location,[class*="text-stone-"],[class*="text-gray-"],[class*="text-slate-"]) {color:var(--ink);}
+  [data-theme=dark] :is(.app-main,dialog,.app-sidebar,.app-topbar) :is(p,small,dt,.help-copy,.section-tag,.empty-copy,.style-services,.topbar-location>span,.field>span,.nav-group>p,.style-head,.sidebar-person span,.text-stone-500,.text-stone-600) {color:var(--muted);}
+  [data-theme=dark] :is(.style-category,.text-action,.atelier-wordmark>span,.text-rose-700,.text-rose-800,.text-rose-900) {color:var(--wine);}
+  [data-theme=dark] :is(.tab-count,.style-head,.workspace-tabs,.segmented,.style-photo,.no-photo,.report-period,.data-table th,th,kbd,[class*="bg-stone-50"],.bg-stone-100,.bg-gray-50,.bg-slate-50) {background:var(--raised); color:var(--muted);border-color:var(--line);}
+  [data-theme=dark] :is(.workspace-tabs,.segmented) button {color:var(--muted);}
+  [data-theme=dark] :is(.app-sidebar .nav-item.is-active,.workspace-tabs button.active,.segmented button.selected,.btn,.person-avatar,.nav-count,.notification-bell>span) {background:var(--satin-primary); color:white;}
+  [data-theme=dark] :is(.app-sidebar .nav-item:hover:not(.is-active),.btn-secondary:hover,.command-results button:hover,.data-table tr:hover td,.data-table tr:has(input:checked) td,.reservation-confirmation:has(input:checked)) {background:#452c3c;color:var(--ink);}
+  [data-theme=dark] :is(.app-main,.workflow-dialog,dialog,.app-topbar,.field) :is(input:not([type=checkbox],[type=radio]),textarea,select,option) {background:#1a181f;color:var(--ink);border-color:#625967;}
+  [data-theme=dark] .list-search input {background:transparent!important;}
+  [data-theme=dark] ::placeholder {color:#b4aab7;opacity:1;}
+  [data-theme=dark] :is(.border-stone-200,.border-stone-100,.border-gray-200,.sidebar-person,.atelier-brand,.app-topbar,.data-table td) {border-color:var(--line);}
+  [data-theme=dark] :is(.text-amber-800,.text-amber-700) {color:#ffcf85;}
+  [data-theme=dark] :is(.text-red-700,.text-red-600) {color:#ffadad;}
+  [data-theme=dark] :is(.text-emerald-700,.text-green-700) {color:#86e3bd;}
+  [data-theme=dark] :focus-visible {outline-color:#ffbdd8;}
+  [data-theme=dark] :is(.money-stat.accent,.service-actions>a,.booking-preview,.bill-review,.checkout-review,.picker-results,.trial-movements,.payment-choices label:has(:checked),.data-table tfoot td,.command-results button,.reservation-confirmation,.bar-track,.service-icon,.task-kind,.channel-balances button) {
+    background:var(--raised); color:var(--ink); border-color:var(--line);
+  }
+  [data-theme=dark] :is(.app-main,.workflow-dialog) :is(.picker-results button,.payment-choices label,.command-results button,.workspace-tabs button,.segmented button,.service-actions span,.money-stat>div,.channel-balances span,.ledger-balances span) {color:var(--ink);}
+  [data-theme=dark] :is(.picker-results button,.command-results button,.service-actions>a):hover {background:#49283a;}
+  [data-theme=dark] :is(.notice-error,.bg-rose-50,.bg-red-50,.task-kind.late,.btn-danger) {background:#471f30;color:#ffcbda;border-color:#8d415d;}
+  [data-theme=dark] :is(.notice-success,.bg-emerald-50,.bg-green-50) {background:#15382f;color:#bef6df;border-color:#356955;}
+  [data-theme=dark] :is(.bg-amber-50,.bg-yellow-50) {background:#392f21;color:#ffe0aa;border-color:#6f5940;}
+  [data-theme=dark] .app-main .data-table tbody tr:focus-within td {background:#422a39;}
+  .app-main .data-table,.workflow-dialog .data-table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+  .app-main .style-list .style-row + .style-row {border-top:1px solid var(--line);}
+  .app-main .style-head,.app-main .data-table thead th {font-size:.76rem;font-weight:600;letter-spacing:.065em;text-transform:uppercase;color:var(--muted);}
+  .app-main .style-head {border-bottom:1px solid var(--line);}
+  .app-main .style-list .style-head + .style-row {border-top:none;}
+  .app-main .style-row:not(.style-head):hover {background:color-mix(in srgb,var(--wine) 5%,var(--pearl-surface));}
+  .stock-workspace .page-heading {flex-wrap:wrap;}
+  .stock-workspace .page-heading .btn {order:-1;}
+}
+@media screen and (min-width:769px){
+  :is(.app-main,.workflow-dialog) .data-table {border:1px solid var(--line);}
+  :is(.app-main,.workflow-dialog) .data-table thead th {border-bottom:1px solid var(--line);padding:13px 14px;}
+  :is(.app-main,.workflow-dialog) .data-table tbody td {border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent);padding:14px;}
+  .app-main .style-list .inventory-grid {border:0;}
+  .stock-workspace .page-heading .btn {order:1;}
+}
+@media screen and (max-width:768px){
+  .app-main .bill-review.checkout-review {position:static;}
+  .stock-workspace .page-heading .btn-secondary {font-size:.83rem;padding-inline:9px;}
+  .app-main .style-list:has(.inventory-grid) {border:none;background:transparent;}
+  .app-main .inventory-grid tr {border:1px solid var(--line);}
+}

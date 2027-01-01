@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { apiFetch, fmtDate, fmtDateTime, fmtINR } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -7,6 +7,7 @@ import { DressInsights } from "./DressInsights";
 import { Notice } from "../../components/WorkflowUI";
 
 export function DressDetailPage() {
+  const origin=useLocation().state;
   const { pieceId } = useParams<{ pieceId: string }>();
   const { staff } = useAuth();
   const isOwner = staff?.role === "owner";
@@ -24,6 +25,7 @@ export function DressDetailPage() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["dress", pieceId] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["pieces"] });
     },
   });
 
@@ -38,16 +40,18 @@ export function DressDetailPage() {
 
   const { dress, upcomingBookings, pastBookings, events, careRecords, costAllocations } = data;
 
+  const fromPerformance=origin?.fromPerformance;
+  const fromProduct=origin?.productId===dress.productId && !!dress.productId;
   return (
     <div className="space-y-6">
       <Notice error={completeCareMutation.error}/>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link
-            to="/"
+            to={fromPerformance?"/dress-performance":fromProduct?"/products/"+dress.productId+(origin.search||""):"/"}
             className="text-xs text-stone-500 hover:text-stone-800 inline-flex items-center gap-1 mb-2"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
+            <ArrowLeft className="h-3.5 w-3.5" /> {fromPerformance?"Dress performance":fromProduct?"Back to product":"Back to Dashboard"}
           </Link>
           <h1 className="text-2xl font-semibold text-stone-900">
             {dress.pieceCode} — {dress.productName}

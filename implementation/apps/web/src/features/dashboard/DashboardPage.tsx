@@ -5,7 +5,8 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Clock } from "lucide-react";
 import { apiFetch, fmtDate, fmtINR } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
-import { DashboardActivity } from "./DashboardActivity";
+import { DashboardActivity, type OverviewActivity } from "./DashboardActivity";
+import { PageLoading, QueryError } from "../../components/PageState";
 
 interface DressRow {
   id: string;
@@ -41,13 +42,14 @@ interface DashboardResponse {
     depositsHeldPaise: number;
     customerDuePaise: number;
     supplierDuePaise?: number;
-    upcomingCustomDeliveries: number;
-    unresolvedAlerts: number;
+    upcomingCustomDeliveries?: number;
+    unresolvedAlerts?: number;
   };
-  mostRented: DressRow[];
+  mostRented?: DressRow[];
   dresses: DressRow[];
   attention: DressRow[];
   workerHealth: { started_at: string; health_status: string; healthy: boolean } | null;
+  activity?: OverviewActivity;
 }
 
 export function DashboardPage() {
@@ -55,22 +57,21 @@ export function DashboardPage() {
   const isOwner = staff?.role === "owner";
   const [search,setSearch]=useState("");const [view,setView]=useState("all");
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => apiFetch<DashboardResponse>("/api/reports/dashboard"),
     refetchInterval:30000,
   });
 
-  if (isLoading) return <div className="text-sm text-stone-500">Loading dashboard...</div>;
+  if (isLoading) return <PageLoading/>;
   if (error || !data) {
     return (
-      <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-4 text-sm">
-        Failed to load dashboard: {error instanceof Error ? error.message : "Unknown error"}
-      </div>
+      <QueryError error={error ?? new Error("Could not load the boutique overview.")} retry={() => void refetch()} />
     );
   }
 
   const { summary, dresses, attention, workerHealth } = data;
+  const hostedOverview = Boolean(data.activity);
   const shown=dresses.filter(d=>`${d.pieceCode} ${d.productName}`.toLowerCase().includes(search.toLowerCase())).filter(d=>
     view==="out"?d.isCurrentlyOut:view==="due"?d.customerTotalDuePaise>0:view==="recovery"?typeof d.amountStillToRecoverPaise==="number"&&d.amountStillToRecoverPaise>0:view==="idle"?d.timesRented===0&&!d.isCurrentlyOut:true).sort((a,b)=>view==="popular"?b.timesRented-a.timesRented:a.pieceCode.localeCompare(b.pieceCode));
 
@@ -90,30 +91,30 @@ export function DashboardPage() {
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-              <Clock className="h-3.5 w-3.5" /> Automatic alerts need attention
+              <Clock className="h-3.5 w-3.5" /> {hostedOverview ? <Link className="underline" to="/notifications">Rental reminders</Link> : "Automatic alerts need attention"}
             </span>
           )}
         </div>
       </div>
 
-      <DashboardActivity/>
+      <DashboardActivity snapshot={data.activity}/>
       <div className="section-heading"><div><h2>Dress & booking snapshot</h2><p>Current position across your boutique.</p></div><Link className="text-action" to="/products">View stock <ArrowRight size={14}/></Link></div>
       <div className="snapshot-grid">
         <KpiCard label="Available now" value={summary.availableNow} to="/rentals" />
         <KpiCard label="Currently out" value={summary.currentlyOut} to="/rentals" />
         <KpiCard label="Upcoming pickups" value={summary.upcomingPickups} to="/rentals?status=reserved" />
-        <KpiCard label="Upcoming deliveries" value={summary.upcomingCustomDeliveries} to="/custom-orders" />
+        {summary.upcomingCustomDeliveries !== undefined && <KpiCard label="Upcoming deliveries" value={summary.upcomingCustomDeliveries} to="/custom-orders" />}
         <KpiCard
           label="Overdue returns"
           value={summary.overdueReturns}
-          to="/notifications"
+          to={hostedOverview ? "/rentals?status=picked_up" : "/notifications"}
           tone={summary.overdueReturns > 0 ? "danger" : "default"}
         />
         <KpiCard label="Customer due" value={fmtINR(summary.customerDuePaise)} to="/customers" />
-        {isOwner && (
+        {isOwner && summary.supplierDuePaise !== undefined && (
           <KpiCard
             label="Supplier due"
-            value={fmtINR(summary.supplierDuePaise ?? 0)}
+            value={fmtINR(summary.supplierDuePaise)}
             to="/purchases"
           />
         )}
@@ -131,15 +132,15 @@ export function DashboardPage() {
           <div>
             <h2 className="font-semibold text-stone-900">Dress performance</h2>
             <p className="text-xs text-stone-500">
-              Lifetime recovery excludes future-booking advances, tax, and refundable deposits.
+              {hostedOverview ? "Collections from dresses that have been handed over. Deposits are tracked separately." : "Lifetime recovery excludes future-booking advances, tax, and refundable deposits."}
             </p>
           </div>
-          <Link to="/reports" className="text-xs font-medium text-rose-700 hover:underline inline-flex items-center gap-1">
+          {!hostedOverview && <Link to="/reports" className="text-xs font-medium text-rose-700 hover:underline inline-flex items-center gap-1">
             Full reports & exports <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </Link>}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_14rem] gap-3 p-4 border-b border-stone-100"><label className="field"><span>Find a dress</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Dress code or name"/></label><label className="field"><span>Review list</span><select value={view} onChange={e=>setView(e.target.value)}><option value="all">All dresses</option><option value="popular">Most rented</option><option value="out">Currently out</option><option value="due">Customer payments due</option><option value="idle">No rentals recorded — review</option>{isOwner&&<option value="recovery">Cost still to recover</option>}</select></label></div>
+        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_14rem] gap-3 p-4 border-b border-stone-100"><label className="field"><span>Find a dress</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Dress code or name"/></label><label className="field"><span>Review list</span><select value={view} onChange={e=>setView(e.target.value)}><option value="all">All dresses</option><option value="popular">Most rented</option><option value="out">Currently out</option><option value="due">Customer payments due</option><option value="idle">No rentals recorded — review</option>{isOwner&&!hostedOverview&&<option value="recovery">Cost still to recover</option>}</select></label></div>
 
         <div className="overflow-x-auto">
           <table className="data-table w-full min-w-[1000px] text-sm mobile-records">
@@ -148,11 +149,11 @@ export function DashboardPage() {
                 <th className="text-left px-5 py-3">Piece</th>
                 <th className="text-left px-4 py-3">State</th>
                 {isOwner && <th className="text-right px-4 py-3">Purchase Cost</th>}
-                {isOwner && <th className="text-right px-4 py-3">Supplier Due</th>}
+                {isOwner && !hostedOverview && <th className="text-right px-4 py-3">Supplier Due</th>}
                 <th className="text-right px-4 py-3">Times Rented</th>
                 <th className="text-right px-4 py-3">Collected (Used)</th>
                 <th className="text-right px-4 py-3">Customer Due</th>
-                {isOwner && <th className="text-right px-4 py-3">Still to Recover</th>}
+                {isOwner && !hostedOverview && <th className="text-right px-4 py-3">Still to Recover</th>}
                 <th className="text-left px-4 py-3">Next Booking</th>
               </tr>
             </thead>
@@ -160,12 +161,12 @@ export function DashboardPage() {
               {shown.slice(0,12).map((d) => (
                 <tr key={d.id} className="hover:bg-rose-50/40 transition">
                   <td className="px-5 py-3">
-                    <Link
+                    {hostedOverview ? <strong>{d.pieceCode}</strong> : <Link
                       to={`/dresses/${d.id}`}
                       className="font-semibold text-rose-700 hover:underline"
                     >
                       {d.pieceCode}
-                    </Link>
+                    </Link>}
                     <div className="text-xs text-stone-500">{d.productName}</div>
                   </td>
                   <td data-label="Status" className="px-4 py-3">
@@ -180,7 +181,7 @@ export function DashboardPage() {
                         : fmtINR(d.acquisitionCostPaise)}
                     </td>
                   )}
-                  {isOwner && (
+                  {isOwner && !hostedOverview && (
                     <td data-label="Supplier due" className="px-4 py-3 text-right">
                       {d.supplierDuePaise === null || d.supplierDuePaise === undefined ? (
                         <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
@@ -196,7 +197,7 @@ export function DashboardPage() {
                   <td data-label="Customer due" className="px-4 py-3 text-right font-medium text-amber-800">
                     {fmtINR(d.customerTotalDuePaise)}
                   </td>
-                  {isOwner && (
+                  {isOwner && !hostedOverview && (
                     <td data-label="Still to recover" className="px-4 py-3 text-right font-semibold">
                       {d.amountStillToRecoverPaise === null || d.amountStillToRecoverPaise === undefined
                         ? "Unknown"
@@ -209,7 +210,7 @@ export function DashboardPage() {
             </tbody>
           </table>
         </div>
-        {shown.length>12&&<p className="help-copy p-4">Showing 12 matching dresses. Use the search to narrow this list or open full reports for all pieces.</p>}
+        {shown.length>12&&<p className="help-copy p-4">Showing 12 matching dresses. Use the search to narrow this list.</p>}
         {shown.length===0&&<p className="p-5 text-sm text-stone-500">No dresses match this review list.</p>}
       </section>
 
@@ -224,7 +225,7 @@ export function DashboardPage() {
             {attention.map((d) => (
               <Link
                 key={d.id}
-                to={`/dresses/${d.id}`}
+                to={hostedOverview ? "/rentals" : `/dresses/${d.id}`}
                 className="border border-stone-200 hover:border-rose-300 rounded-lg p-3.5 transition flex flex-col gap-1"
               >
                 <div className="flex items-center justify-between">
